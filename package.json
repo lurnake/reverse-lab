@@ -1,0 +1,13 @@
+{
+  "name": "reverse-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "test:e2e": "node tests/parking.e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

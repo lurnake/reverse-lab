@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Practice reversing into a parking bay or parallel parking from the cockpit of a Polaris RZR.">
+  <meta name="theme-color" content="#f3f6f5">
+  <title>Reverse Lab | Parking Simulator</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23007663'/%3E%3Ctext x='32' y='47' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold' font-size='42'%3EP%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-brand" viewBox="0 0 24 24"><path d="M9 18V6h4a3.5 3.5 0 0 1 0 7H9M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3"/></symbol>
+    <symbol id="icon-keyboard" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h.01m3.33 0h.01m3.32 0h.01M17 9h.01M7 13h.01M17 13h.01M10 15h4"/></symbol>
+    <symbol id="icon-bay" viewBox="0 0 24 24"><path d="M4 4v16m16-16v16M4 4h16"/><rect x="9" y="8" width="6" height="11" rx="2"/><path d="M9 12h6m-6 4h6"/></symbol>
+    <symbol id="icon-street" viewBox="0 0 24 24"><path d="M3 5h18M3 19h4m3 0h4m3 0h4"/><rect x="6" y="9" width="12" height="6" rx="2"/><path d="M10 9v6m4-6v6"/></symbol>
+    <symbol id="icon-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
+    <symbol id="icon-map" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.4 6.1M3 5v7h7"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand"><span class="brand-icon"><svg><use href="#icon-brand"/></svg></span>Reverse<span class="brand-space"> Lab</span></div>
+      <button class="help-button" id="show-controls" type="button"><svg><use href="#icon-keyboard"/></svg> Controls</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="page-heading">
+      <div>
+        <h1>Parking Simulator</h1>
+        <p>Practice reverse parking from the driver’s seat of a Polaris RZR.</p>
+      </div>
+      <div class="scenario">
+        <span id="scenario-label">Parking scenario</span>
+        <div class="scenario-switch" role="group" aria-labelledby="scenario-label">
+          <button type="button" data-scenario="bay" aria-pressed="true"><svg><use href="#icon-bay"/></svg> Reverse bay</button>
+          <button type="button" data-scenario="street" aria-pressed="false"><svg><use href="#icon-street"/></svg> Street side</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="simulator" aria-label="Parking simulator">
+      <div class="viewport" id="viewport" data-scenario="bay" data-status="ready">
+        <div class="world" id="world" aria-label="Driver’s view from inside the Polaris RZR"></div>
+        <canvas id="cabin" class="cabin" aria-hidden="true"></canvas>
+        <div class="view-top">
+          <div class="view-label"><span class="live-dot"></span><span>Cockpit view</span></div>
+          <span class="view-direction" id="view-direction">REAR</span>
+        </div>
+
+        <aside class="inset" aria-label="Top-down vehicle view">
+          <div class="inset-header"><svg><use href="#icon-map"/></svg> Top view</div>
+          <canvas id="map" aria-label="Map showing the vehicle and parking target"></canvas>
+        </aside>
+
+        <div class="hud">
+          <div class="gear" id="gear" aria-label="Neutral gear">N</div>
+          <div class="speed"><output id="speed">0</output><span>km/h</span></div>
+        </div>
+        <button class="camera-button" type="button" id="camera"><svg><use href="#icon-camera"/></svg><span>Switch view</span><kbd>C</kbd></button>
+        <div class="scene-notice" id="scene-notice" hidden></div>
+        <div class="finish" id="finish" hidden>
+          <span class="finish-icon"><svg><use href="#icon-check"/></svg></span>
+          <h2>Parked successfully</h2>
+          <p id="finish-details"></p>
+          <button type="button" id="again">Practice again</button>
+        </div>
+      </div>
+      <div class="sim-footer">
+        <div class="objective">
+          <span class="objective-icon"><svg><use href="#icon-bay"/></svg></span>
+          <div><strong id="objective-title">Reverse into the marked bay</strong><span id="objective-text" role="status">Stop with all four wheels inside the lines.</span></div>
+        </div>
+        <button type="button" class="reset-button" id="reset"><svg><use href="#icon-reset"/></svg> Reset <kbd>R</kbd></button>
+      </div>
+    </section>
+
+    <section class="drive-controls" aria-label="Driving controls">
+      <div class="controls-heading"><svg><use href="#icon-keyboard"/></svg><strong>Driving controls</strong></div>
+      <div class="key-groups">
+        <div><button type="button" data-drive="forward" aria-label="Hold to drive forward">W</button><span>Forward</span></div>
+        <div><button type="button" data-drive="reverse" aria-label="Hold to reverse">S</button><span>Reverse</span></div>
+        <div><span class="steering-keys"><button type="button" data-drive="left" aria-label="Hold to steer left">A</button><button type="button" data-drive="right" aria-label="Hold to steer right">D</button></span><span>Steer</span></div>
+        <div><button type="button" data-drive="brake" aria-label="Hold to brake">Space</button><span>Brake</span></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="controls-dialog">
+    <div class="dialog-heading"><h2>Driving controls</h2><button type="button" aria-label="Close controls" id="close-controls"><svg><use href="#icon-close"/></svg></button></div>
+    <p>Hold a key or an on-screen control to drive. Release the pedals or press Space to stop.</p>
+    <dl>
+      <div><dt>Forward</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div>
+      <div><dt>Reverse</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div>
+      <div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dd></div>
+      <div><dt>Brake</dt><dd><kbd>Space</kbd></dd></div>
+      <div><dt>Switch front and rear views</dt><dd><kbd>C</kbd></dd></div>
+      <div><dt>Reset the scenario</dt><dd><kbd>R</kbd></dd></div>
+    </dl>
+  </dialog>
+</body>
+</html>
