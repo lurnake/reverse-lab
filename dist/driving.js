@@ -8,7 +8,8 @@ export const scenarios = {
   bay: {
     title: 'Reverse into the marked bay',
     instruction: 'Stop with all four wheels inside the lines.',
-    start: { x: 4.15, z: 0.55, yaw: 74 * radians },
+    approachLength: 6,
+    setup: { x: 4.15, z: 0.55, yaw: 74 * radians },
     target: { x: 0, z: -4.59, yaw: 0, width: 2.85, length: 5.35 },
     bounds: { left: -22, right: 22, top: -8.65, bottom: 10 },
     parked: [
@@ -22,7 +23,8 @@ export const scenarios = {
   street: {
     title: 'Parallel park along the curb',
     instruction: 'Reverse between the parked cars and stop inside the marked space.',
-    start: { x: 5.5, z: -1.25, yaw: Math.PI / 2 },
+    approachLength: 12,
+    setup: { x: 5.5, z: -1.25, yaw: Math.PI / 2 },
     target: { x: 0, z: 1.36, yaw: Math.PI / 2, width: 2.45, length: 6.42 },
     bounds: { left: -23, right: 23, top: -7.8, bottom: 2.77 },
     parked: [
@@ -96,25 +98,27 @@ function inTarget(pose, target) {
 
 export function newDrive(scenario) {
   return {
-    ...scenario.start, speed: 0, steering: 0, gear: 'N', reverseDistance: 0,
+    x: scenario.setup.x - scenario.approachLength * Math.sin(scenario.setup.yaw),
+    z: scenario.setup.z - scenario.approachLength * Math.cos(scenario.setup.yaw),
+    yaw: scenario.setup.yaw, approaching: true, hasDrivenForward: false, speed: 0, steering: 0, gear: 'N', reverseDistance: 0,
     stoppedInTarget: 0, complete: false, collision: '', collisionFade: 0, blockedDirection: 0,
   };
 }
 
 export function advance(drive, scenario, inputs, dt) {
   if (drive.complete) return;
-  const demand = Number(inputs.forward) - Number(inputs.reverse);
+  const demand = Number(inputs.forward) - (drive.hasDrivenForward ? Number(inputs.reverse) : 0);
   const steer = Number(inputs.left) - Number(inputs.right);
   drive.steering = approach(drive.steering, steer * steeringLimit, dt * 4.4);
   drive.collisionFade = Math.max(0, drive.collisionFade - dt);
-  if (demand === 0 || demand !== drive.blockedDirection) drive.blockedDirection = 0;
+  if (demand === 0 || Math.sign(demand) !== drive.blockedDirection) drive.blockedDirection = 0;
 
   const braking = inputs.brake || demand * drive.speed < -0.04;
-  const targetSpeed = braking ? 0 : demand > 0 ? 3.55 : demand < 0 ? -2.52 : 0;
+  const targetSpeed = braking ? 0 : demand > 0 ? 3.55 * demand : 2.52 * demand;
   const acceleration = braking ? 8.8 : demand ? 3.25 : 4.0;
   drive.speed = approach(drive.speed, targetSpeed, dt * acceleration);
   if (demand && !braking) drive.gear = demand > 0 ? 'D' : 'R';
-  if (demand && demand === drive.blockedDirection) drive.speed = 0;
+  if (demand && Math.sign(demand) === drive.blockedDirection) drive.speed = 0;
 
   if (Math.abs(drive.speed) > 0.0001) {
     const distance = drive.speed * dt;
@@ -134,7 +138,11 @@ export function advance(drive, scenario, inputs, dt) {
       drive.speed = 0;
     } else {
       Object.assign(drive, next);
-      if (distance < 0) drive.reverseDistance -= distance;
+      if (distance > 0) {
+        drive.hasDrivenForward = true;
+        if (drive.x >= scenario.setup.x - 0.8) drive.approaching = false;
+      }
+      if (!drive.approaching && distance < 0) drive.reverseDistance -= distance;
     }
   }
 

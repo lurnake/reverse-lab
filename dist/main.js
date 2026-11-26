@@ -1,11 +1,14 @@
 import { advance, newDrive, scenarios } from './driving.js';
 import { createWorld } from './world.js';
 import { drawCabin, drawMap } from './instruments.js';
+import { createEngineSound } from './engine.js';
 
 const viewport = document.querySelector('#viewport');
 const parkingMap = document.querySelector('#map');
 const cabin = document.querySelector('#cabin');
 const speed = document.querySelector('#speed');
+const timer = document.querySelector('#timer');
+const finishTime = document.querySelector('#finish-time');
 const gear = document.querySelector('#gear');
 const objective = document.querySelector('#objective-title');
 const objectiveText = document.querySelector('#objective-text');
@@ -14,22 +17,25 @@ const finish = document.querySelector('#finish');
 const finishDetails = document.querySelector('#finish-details');
 const notice = document.querySelector('#scene-notice');
 const direction = document.querySelector('#view-direction');
-const cameraButton = document.querySelector('#camera');
+const soundButton = document.querySelector('#sound');
+const soundState = document.querySelector('#sound-state');
 const help = document.querySelector('#controls-dialog');
 const scenarioButtons = [...document.querySelectorAll('[data-scenario][aria-pressed]')];
-const driveButtons = [...document.querySelectorAll('[data-drive]')];
+const holdButtons = [...document.querySelectorAll('[data-drive]')];
 const keyActions = new Map([
   ['KeyW', 'forward'], ['ArrowUp', 'forward'], ['KeyS', 'reverse'], ['ArrowDown', 'reverse'],
   ['KeyA', 'left'], ['ArrowLeft', 'left'], ['KeyD', 'right'], ['ArrowRight', 'right'],
-  ['Space', 'brake'],
+  ['Space', 'brake'], ['KeyC', 'rear'],
 ]);
 
 const pressed = new Map();
-const inputs = { forward: false, reverse: false, left: false, right: false, brake: false };
+const inputs = { forward: false, reverse: false, left: false, right: false, brake: false, rear: false };
+const engine = createEngineSound();
 let scenarioKey = 'bay';
 let scenario = scenarios[scenarioKey];
 let drive = newDrive(scenario);
-let reverseView = true;
+let startedAt = null;
+let finishedIn = null;
 let needsDraw = true;
 let world;
 
@@ -40,30 +46,57 @@ try {
   document.querySelector('#world').classList.add('map-only');
 }
 
+let padInputs = {};
+let focused = true;
+const padStatus = document.querySelector('#pad-status');
+const pairingHint = padStatus.textContent;
+function pollController() {
+  let pad;
+  try {
+    pad = Array.from(navigator.getGamepads?.() ?? []).find(p => p?.connected && p.mapping === 'standard');
+  } catch { /* Embedded pages can restrict controller access. */ }
+  write(padStatus, pad ? 'Connected: ' + pad.id : pairingHint);
+  const next = {};
+  if (pad && focused && !document.hidden && !help.open) {
+    const axis = pad.axes[0] || 0;
+    const steer = Math.max(0, (Math.abs(axis) - .12) / .88);
+    next.left = axis < 0 ? steer : 0;
+    next.right = axis > 0 ? steer : 0;
+    next.forward = pad.buttons[7]?.value || 0;
+    next.reverse = pad.buttons[6]?.value || 0;
+    next.brake = pad.buttons[0]?.pressed;
+    next.rear = pad.buttons[5]?.pressed;
+    if ((next.forward || next.reverse) && !(padInputs.forward || padInputs.reverse)) engine.unlock();
+  }
+  if (Object.keys(inputs).some(action => (next[action] || 0) !== (padInputs[action] || 0))) {
+    padInputs = next;
+    updateInputs();
+  }
+}
+
 function updateInputs() {
   const active = new Set(pressed.values());
-  for (const action of Object.keys(inputs)) inputs[action] = active.has(action);
-  for (const button of driveButtons) button.toggleAttribute('data-held', inputs[button.dataset.drive]);
+  const wasRear = inputs.rear;
+  for (const action of Object.keys(inputs)) inputs[action] = active.has(action) || padInputs[action] || false;
+  for (const button of holdButtons) button.toggleAttribute('data-held', inputs[button.dataset.drive]);
+  if (wasRear !== inputs.rear) {
+    direction.textContent = inputs.rear ? 'REAR' : 'FRONT';
+    needsDraw = true;
+  }
 }
 
 function clearInputs() {
+  padInputs = {};
   pressed.clear();
   updateInputs();
-}
-
-function switchCamera() {
-  reverseView = !reverseView;
-  direction.textContent = reverseView ? 'REAR' : 'FRONT';
-  cameraButton.setAttribute('aria-label', reverseView ? 'Switch to front view' : 'Switch to rear view');
-  needsDraw = true;
 }
 
 function loadScenario(key) {
   scenarioKey = key;
   scenario = scenarios[key];
   drive = newDrive(scenario);
+  startedAt = finishedIn = null;
   clearInputs();
-  if (!reverseView) switchCamera();
   viewport.dataset.scenario = key;
   for (const button of scenarioButtons) button.setAttribute('aria-pressed', String(button.dataset.scenario === key));
   objective.textContent = scenario.title;
@@ -78,13 +111,37 @@ for (const button of scenarioButtons) {
     if (button.dataset.scenario !== scenarioKey) loadScenario(button.dataset.scenario);
   });
 }
+const screen = document.querySelector('main');
+const fullscreen = document.querySelector('#fullscreen');
+function immersive(enabled) {
+  screen.classList.toggle('immersive', enabled);
+  const label = enabled ? 'Exit fullscreen' : 'Enter fullscreen';
+  fullscreen.setAttribute('aria-label', label);
+  fullscreen.title = label;
+}
+fullscreen.addEventListener('click', async () => {
+  if (document.fullscreenElement) await document.exitFullscreen();
+  else if (screen.classList.contains('immersive')) immersive(false);
+  else {
+    try { await screen.requestFullscreen(); }
+    catch { immersive(true); }
+  }
+});
+document.addEventListener('fullscreenchange', () => immersive(document.fullscreenElement === screen));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !document.fullscreenElement) immersive(false);
+});
 document.querySelector('#reset').addEventListener('click', () => loadScenario(scenarioKey));
 document.querySelector('#again').addEventListener('click', () => {
   loadScenario(scenarioKey);
   document.querySelector('#reset').focus();
 });
-cameraButton.setAttribute('aria-label', 'Switch to front view');
-cameraButton.addEventListener('click', switchCamera);
+soundButton.addEventListener('click', () => {
+  const enabled = soundButton.getAttribute('aria-pressed') !== 'true';
+  soundButton.setAttribute('aria-pressed', String(enabled));
+  soundState.setAttribute('href', enabled ? '#icon-sound-on' : '#icon-sound-off');
+  engine.setEnabled(enabled);
+});
 document.querySelector('#show-controls').addEventListener('click', () => {
   clearInputs();
   help.showModal();
@@ -95,36 +152,42 @@ document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || help.open) return;
   const driving = drive.speed !== 0 || inputs.forward || inputs.reverse;
   if (event.code === 'Space' && !driving && event.target instanceof HTMLButtonElement && !event.target.dataset.drive) return;
-  const action = keyActions.get(event.code);
+  const focusedControl = event.target instanceof HTMLButtonElement ? event.target.dataset.drive : undefined;
+  const action = event.code === 'Enter' ? focusedControl : keyActions.get(event.code);
   if (action) {
     event.preventDefault();
     pressed.set(event.code, action);
     updateInputs();
+    if (!event.repeat && (action === 'forward' || action === 'reverse')) engine.unlock();
   } else if (!event.repeat && event.code === 'KeyR') {
     loadScenario(scenarioKey);
-  } else if (!event.repeat && event.code === 'KeyC') {
-    switchCamera();
   }
 });
 document.addEventListener('keyup', event => {
   if (pressed.delete(event.code)) updateInputs();
 });
-window.addEventListener('blur', clearInputs);
+window.addEventListener('blur', () => { focused = false; clearInputs(); });
+window.addEventListener('focus', () => { focused = true; });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearInputs();
+  engine.update(drive, inputs, true);
 });
 
-for (const button of driveButtons) {
+for (const button of holdButtons) {
   const release = event => {
+    const action = pressed.get(event.pointerId);
     pressed.delete(event.pointerId);
     updateInputs();
+    if (event.type === 'pointerup' && (action === 'forward' || action === 'reverse')) engine.unlock();
   };
   button.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
-    pressed.set(event.pointerId, button.dataset.drive);
+    const action = button.dataset.drive;
+    pressed.set(event.pointerId, action);
     updateInputs();
+    if (action === 'forward' || action === 'reverse') engine.unlock();
   });
   button.addEventListener('pointerup', release);
   button.addEventListener('pointercancel', release);
@@ -136,7 +199,16 @@ function write(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-function updateHUD() {
+function formatTime(milliseconds) {
+  const tenths = Math.floor(milliseconds / 100);
+  const minutes = String(Math.floor(tenths / 600)).padStart(2, '0');
+  const seconds = String(Math.floor(tenths / 10) % 60).padStart(2, '0');
+  return `${minutes}:${seconds}.${tenths % 10}`;
+}
+
+function updateHUD(now = performance.now()) {
+  const time = formatTime(finishedIn ?? (startedAt === null ? 0 : now - startedAt));
+  write(timer, time);
   write(speed, String(Math.round(Math.abs(drive.speed) * 3.6)));
   write(gear, drive.gear);
   const gearName = { N: 'Neutral gear', D: 'Drive gear', R: 'Reverse gear' }[drive.gear];
@@ -147,13 +219,15 @@ function updateHUD() {
 
   finish.hidden = !drive.complete;
   if (drive.complete) {
+    write(finishTime, time);
     write(finishDetails, scenarioKey === 'bay' ? 'You’re lined up inside the bay.' : 'You’re lined up between the parked cars.');
   }
 
   notice.hidden = world ? !collided : drive.complete;
   if (collided) write(notice, drive.collision);
   else if (!world) write(notice, 'Cockpit unavailable. Keep driving with the top view.');
-  const feedback = drive.complete ? 'Parking complete.' : collided ? drive.collision : scenario.instruction;
+  write(objective, drive.approaching ? 'Drive forward past the space' : scenario.title);
+  const feedback = drive.complete ? 'Parking complete.' : collided ? drive.collision : drive.approaching ? 'Look over the marked space as you pass it.' : scenario.instruction;
   write(objectiveText, feedback);
 }
 
@@ -167,6 +241,7 @@ let previous;
 let accumulator = 0;
 const step = 1 / 120;
 function frame(now) {
+  pollController();
   const elapsed = previous === undefined ? 0 : Math.min((now - previous) / 1000, .06);
   previous = now;
   accumulator += elapsed;
@@ -178,13 +253,17 @@ function frame(now) {
     accumulator -= step;
   }
 
+  if (startedAt === null && !drive.approaching) startedAt = now;
+  if (drive.complete && !wasComplete && startedAt !== null) finishedIn = now - startedAt;
+
   if (needsDraw || moving || wasComplete !== drive.complete) {
-    world?.draw(drive, reverseView);
-    drawMap(parkingMap, scenario, drive, reverseView, scenarioKey);
-    drawCabin(cabin, reverseView, drive.steering);
+    world?.draw(drive, inputs.rear);
+    drawMap(parkingMap, scenario, drive, inputs.rear, scenarioKey);
+    drawCabin(cabin, inputs.rear, drive.steering);
     needsDraw = false;
   }
-  updateHUD();
+  updateHUD(now);
+  engine.update(drive, inputs);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

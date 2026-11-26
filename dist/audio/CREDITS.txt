@@ -1,0 +1,13 @@
+Engine recording loops by Joseph Sardin, BigSoundBank. The source does
+not identify the quad's make or model. Both recordings are CC0.
+
+Engine idle: "Quad - stopped" (0711)
+https://bigsoundbank.com/quad-stopped-s0711.html
+
+Engine under load: "Quad - Way" (0713)
+https://bigsoundbank.com/quad-way-s0713.html
+
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+Reverse Lab trims each recording, filters and levels it, and overlaps
+the endpoints to make a continuous loop.

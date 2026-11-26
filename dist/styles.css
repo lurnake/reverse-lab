@@ -33,6 +33,8 @@ svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; s
 .brand-space { margin-left: .22em; }
 .brand-icon { display: grid; place-items: center; width: 36px; height: 36px; margin-right: 11px; border-radius: 9px; background: var(--teal); color: white; }
 .brand-icon svg { width: 21px; height: 21px; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+.sound-button[aria-pressed="true"] svg { color: var(--teal); }
 .help-button, .reset-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; background: #fff; border: 1px solid var(--border); border-radius: 8px; color: #2e4540; font-size: .875rem; font-weight: 750; padding: 9px 13px; }
 .help-button:hover, .reset-button:hover { background: #edf5f2; border-color: #c9dbd4; }
 .help-button svg, .reset-button svg { width: 17px; height: 17px; }
@@ -67,10 +69,14 @@ h1 { margin: 0 0 6px; color: #132923; letter-spacing: -.061em; font-size: clamp(
 .gear { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 6px; color: #a5eed4; background: #285449; font-weight: 800; font-size: 1rem; }
 .speed { display: flex; gap: 5px; align-items: baseline; }
 .speed output { font-weight: 800; font-size: 1.5rem; line-height: 1; }
+.timer { display: flex; align-items: center; gap: 6px; padding-left: 12px; border-left: 1px solid #e6fff133; color: #ebf6f2; font-size: .875rem; font-weight: 800; white-space: nowrap; }
+.timer svg { width: 16px; height: 16px; color: #91c8b4; }
 .speed span { color: #c1d2ce; font-size: .75rem; font-weight: 750; }
 
 .camera-button { position: absolute; right: 20px; bottom: 19px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: .8125rem; font-weight: 750; }
+.camera-button { touch-action: none; user-select: none; }
 .camera-button:hover { background: #253c35; }
+.camera-button[data-held] { background: var(--teal-dark); border-color: #a2e9d0a3; }
 .camera-button svg { width: 17px; height: 17px; }
 kbd { display: inline-grid; place-items: center; min-width: 23px; min-height: 23px; padding: 0 5px; border: 1px solid #dce6e2; border-radius: 5px; background: #f4f7f6; color: #36554b; font: 750 .75rem Manrope, system-ui, sans-serif; }
 .camera-button kbd { background: #39524a; color: #edf9f5; border-color: #edf9f52d; }
@@ -80,6 +86,8 @@ kbd { display: inline-grid; place-items: center; min-width: 23px; min-height: 23
 .finish-icon { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto 9px; border-radius: 50%; background: #a5eed4; color: #074b3d; }
 .finish h2 { margin: 0; font-size: 1.375rem; letter-spacing: -.03em; }
 .finish p { margin: 6px 0 15px; color: #c8dbd4; font-size: .875rem; }
+.finish .finish-time { margin: 0 0 15px; font-variant-numeric: tabular-nums; }
+.finish-time strong { margin-left: 5px; color: #a5eed4; }
 .finish button { padding: 8px 13px; border: 0; border-radius: 7px; background: #f2fff9; color: #155244; font-weight: 800; }
 
 .sim-footer { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 13px 18px; }
@@ -122,6 +130,7 @@ dialog dd { margin: 0; text-align: right; }
   .brand { font-size: 18px; }
   .brand-icon { width: 31px; height: 31px; margin-right: 7px; }
   .help-button { padding: 6px 9px; }
+  .sound-button span { display: none; }
   .page-heading { flex-direction: column; align-items: stretch; gap: 14px; padding-block: 20px 15px; }
   .scenario-switch button { flex: 1; }
   .viewport { height: clamp(290px, 70vw, 440px); }
@@ -137,7 +146,9 @@ dialog dd { margin: 0; text-align: right; }
   .hud { left: 9px; bottom: 9px; min-width: auto; gap: 6px; padding: 5px 7px 5px 5px; }
   .gear { width: 25px; height: 25px; font-size: .8125rem; }
   .speed output { font-size: 1.125rem; }
-  .camera-button { bottom: 9px; right: 9px; gap: 5px; padding: 6px; }
+  .camera-button { bottom: 9px; right: 9px; gap: 5px; min-height: 37px; padding: 6px; font-size: .75rem; }
+  .timer { gap: 4px; padding-left: 6px; font-size: .75rem; }
+  .timer svg { width: 13px; height: 13px; }
   .camera-button kbd, .reset-button kbd { display: none; }
   .scene-notice { bottom: 53px; max-width: calc(100% - 18px); font-size: .75rem; padding: 6px 9px; }
   .sim-footer { gap: 7px; padding: 10px; }
@@ -149,3 +160,14 @@ dialog dd { margin: 0; text-align: right; }
   .key-groups > div { flex-direction: column; gap: 3px; }
   .key-groups button { min-width: 36px; min-height: 38px; }
 }
+@media (max-width: 360px) {
+  .timer svg { display: none; }
+  .camera-button svg { width: 13px; height: 13px; }
+}
+
+#fullscreen { margin-left: auto; font: 22px/1 sans-serif; }
+main.immersive { position: fixed; inset: 0; z-index: 10; width: 100%; height: 100dvh; display: flex; flex-direction: column; background: #fff; }
+.immersive .page-heading { display: none; }
+.immersive .simulator { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0; border-radius: 0; }
+.immersive .viewport { flex: 1; min-height: 0; }
+.immersive .drive-controls { margin: 0; border-radius: 0; }

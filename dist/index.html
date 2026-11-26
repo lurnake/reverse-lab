@@ -17,6 +17,10 @@
     <symbol id="icon-bay" viewBox="0 0 24 24"><path d="M4 4v16m16-16v16M4 4h16"/><rect x="9" y="8" width="6" height="11" rx="2"/><path d="M9 12h6m-6 4h6"/></symbol>
     <symbol id="icon-street" viewBox="0 0 24 24"><path d="M3 5h18M3 19h4m3 0h4m3 0h4"/><rect x="6" y="9" width="12" height="6" rx="2"/><path d="M10 9v6m4-6v6"/></symbol>
     <symbol id="icon-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
+    <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/></symbol>
+    <symbol id="icon-sound-on" viewBox="0 0 24 24"><path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="icon-sound-off" viewBox="0 0 24 24"><path d="m15 10 5 5m0-5-5 5"/></symbol>
+    <symbol id="icon-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M10 2h4m-2 3.5V2m0 7v4l2.5 1.5m4-8 1.5-1.5"/></symbol>
     <symbol id="icon-map" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
     <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.4 6.1M3 5v7h7"/></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
@@ -26,7 +30,10 @@
   <header class="site-header">
     <div class="shell header-inner">
       <div class="brand"><span class="brand-icon"><svg><use href="#icon-brand"/></svg></span>Reverse<span class="brand-space"> Lab</span></div>
-      <button class="help-button" id="show-controls" type="button"><svg><use href="#icon-keyboard"/></svg> Controls</button>
+      <div class="header-actions">
+        <button class="help-button sound-button" id="sound" type="button" aria-pressed="true" aria-label="Engine sound"><svg><use href="#icon-sound"/><use id="sound-state" href="#icon-sound-on"/></svg><span>Sound</span></button>
+        <button class="help-button" id="show-controls" type="button"><svg><use href="#icon-keyboard"/></svg> Controls</button>
+      </div>
     </div>
   </header>
 
@@ -51,7 +58,7 @@
         <canvas id="cabin" class="cabin" aria-hidden="true"></canvas>
         <div class="view-top">
           <div class="view-label"><span class="live-dot"></span><span>Cockpit view</span></div>
-          <span class="view-direction" id="view-direction">REAR</span>
+          <span class="view-direction" id="view-direction">FRONT</span>
         </div>
 
         <aside class="inset" aria-label="Top-down vehicle view">
@@ -62,13 +69,15 @@
         <div class="hud">
           <div class="gear" id="gear" aria-label="Neutral gear">N</div>
           <div class="speed"><output id="speed">0</output><span>km/h</span></div>
+          <div class="timer" role="timer" aria-label="Elapsed time"><svg aria-hidden="true"><use href="#icon-timer"/></svg><span id="timer">00:00.0</span></div>
         </div>
-        <button class="camera-button" type="button" id="camera"><svg><use href="#icon-camera"/></svg><span>Switch view</span><kbd>C</kbd></button>
+        <button class="camera-button" type="button" id="camera" data-drive="rear" aria-label="Hold for rear view"><svg><use href="#icon-camera"/></svg><span>Hold for rear view</span><kbd>C</kbd></button>
         <div class="scene-notice" id="scene-notice" hidden></div>
         <div class="finish" id="finish" hidden>
           <span class="finish-icon"><svg><use href="#icon-check"/></svg></span>
           <h2>Parked successfully</h2>
           <p id="finish-details"></p>
+          <p class="finish-time">Time <strong id="finish-time">00:00.0</strong></p>
           <button type="button" id="again">Practice again</button>
         </div>
       </div>
@@ -77,6 +86,7 @@
           <span class="objective-icon"><svg><use href="#icon-bay"/></svg></span>
           <div><strong id="objective-title">Reverse into the marked bay</strong><span id="objective-text" role="status">Stop with all four wheels inside the lines.</span></div>
         </div>
+        <button type="button" class="reset-button" id="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
         <button type="button" class="reset-button" id="reset"><svg><use href="#icon-reset"/></svg> Reset <kbd>R</kbd></button>
       </div>
     </section>
@@ -95,12 +105,14 @@
   <dialog id="controls-dialog">
     <div class="dialog-heading"><h2>Driving controls</h2><button type="button" aria-label="Close controls" id="close-controls"><svg><use href="#icon-close"/></svg></button></div>
     <p>Hold a key or an on-screen control to drive. Release the pedals or press Space to stop.</p>
+    <p id="pad-status">Pair your Bluetooth controller with your device, then press a controller button.</p>
+    <p>On a standard controller, steer with the left stick. Use RT/R2 to drive forward, LT/L2 to reverse, the bottom face button to brake, and the right bumper to look back.</p>
     <dl>
       <div><dt>Forward</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div>
       <div><dt>Reverse</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div>
       <div><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dd></div>
       <div><dt>Brake</dt><dd><kbd>Space</kbd></dd></div>
-      <div><dt>Switch front and rear views</dt><dd><kbd>C</kbd></dd></div>
+      <div><dt>Look through the rear window</dt><dd>Hold <kbd>C</kbd></dd></div>
       <div><dt>Reset the scenario</dt><dd><kbd>R</kbd></dd></div>
     </dl>
   </dialog>
