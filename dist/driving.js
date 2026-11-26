@@ -8,8 +8,8 @@ export const scenarios = {
   bay: {
     title: 'Reverse into the marked bay',
     instruction: 'Stop with all four wheels inside the lines.',
-    approachLength: 6,
-    setup: { x: 4.15, z: 0.55, yaw: 74 * radians },
+    approachLength: 23,
+    setup: { x: 4.15, z: 0.55, yaw: Math.PI / 2 },
     target: { x: 0, z: -4.59, yaw: 0, width: 2.85, length: 5.35 },
     bounds: { left: -22, right: 22, top: -8.65, bottom: 10 },
     parked: [
@@ -23,7 +23,7 @@ export const scenarios = {
   street: {
     title: 'Parallel park along the curb',
     instruction: 'Reverse between the parked cars and stop inside the marked space.',
-    approachLength: 12,
+    approachLength: 24,
     setup: { x: 5.5, z: -1.25, yaw: Math.PI / 2 },
     target: { x: 0, z: 1.36, yaw: Math.PI / 2, width: 2.45, length: 6.42 },
     bounds: { left: -23, right: 23, top: -7.8, bottom: 2.77 },

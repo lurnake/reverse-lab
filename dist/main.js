@@ -259,7 +259,7 @@ function frame(now) {
   if (needsDraw || moving || wasComplete !== drive.complete) {
     world?.draw(drive, inputs.rear);
     drawMap(parkingMap, scenario, drive, inputs.rear, scenarioKey);
-    drawCabin(cabin, inputs.rear, drive.steering);
+    drawCabin(cabin, inputs.rear, drive.steering, drive.speed);
     needsDraw = false;
   }
   updateHUD(now);

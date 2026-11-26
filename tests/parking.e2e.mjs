@@ -52,7 +52,10 @@ async function approachSpace(page, scenario) {
   await keys(page, [800, ['w']]);
   assert.ok(await number(page, '#speed') > 0);
   assert.equal(await time(page), '00:00.0');
-  await keys(page, [scenario === 'bay' ? 1232 : 2928], [500, ['Space'], ['w']], [48, [], ['Space']]);
+  await page.clock.runFor(4000);
+  assert.equal(await time(page), '00:00.0', 'There should be time to survey the scene before passing the space.');
+  assert.match(await page.locator('#objective-title').textContent(), /Drive forward/);
+  await keys(page, [scenario === 'bay' ? 2016 : 2304], [500, ['Space'], ['w']], [48, [], ['Space']]);
   assert.doesNotMatch(await page.locator('#objective-title').textContent(), /Drive forward/);
 }
 
@@ -98,13 +101,13 @@ try {
   assert.equal(await view(page), 'FRONT');
   assert.equal(await mapPixels(page), initialMap);
   await approachSpace(page, 'bay');
-  await keys(page, [833, ['s', 'c']]);
+  await keys(page, [450, ['s', 'c']]);
   assert.equal(await view(page), 'REAR');
   assert.notEqual(await time(page), '00:00.0');
   assert.equal(await page.locator('#gear').textContent(), 'R');
   assert.ok(await number(page, '#speed') > 0);
   assert.notEqual(await mapPixels(page), initialMap, 'The overhead view should update while reversing.');
-  await keys(page, [1267, ['a']], [1025, [], ['a']], [1250, [], ['s']]);
+  await keys(page, [1550, ['a']], [1300, [], ['a']], [1250, [], ['s']]);
   await parked(page, 'Reverse bay', 'reverse-bay-complete.png');
   await keys(page, [50, [], ['c']]);
   assert.equal(await view(page), 'FRONT');
@@ -155,7 +158,7 @@ try {
 
   await page.getByRole('button', { name: 'Reverse bay' }).click();
   await approachSpace(page, 'bay');
-  await keys(page, [5_000, ['s']]);
+  await keys(page, [1000, ['s', 'a']], [2100, [], ['a']]);
   for (let attempt = 0; attempt < 10 && await status(page) !== 'collision'; attempt++) {
     await page.clock.runFor(200);
   }
@@ -176,7 +179,7 @@ try {
   });
   await page.clock.runFor(1500);
   assert.equal(await number(page, '#speed'), 6);
-  await page.clock.runFor(4200);
+  await page.clock.runFor(12000);
   assert.match(await page.locator('#objective-title').textContent(), /Reverse into/);
   await page.evaluate(() => { pad.buttons[7].value = 0; pad.buttons[0].pressed = true; });
   await page.clock.runFor(500);
@@ -205,6 +208,7 @@ try {
   const mobile = await phone.newPage();
   await load(mobile);
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth), 390);
+  await mobile.screenshot({ path: file('mobile-front-cockpit.png'), fullPage: true });
   await approachSpace(mobile, 'bay');
   const cdp = await phone.newCDPSession(mobile);
   const reverse = await mobile.getByRole('button', { name: 'Hold to reverse' }).boundingBox();

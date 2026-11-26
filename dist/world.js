@@ -40,7 +40,7 @@ function asphaltTexture() {
   const data = context.createImageData(256, 256);
   const random = randomGenerator(618);
   for (let offset = 0; offset < data.data.length; offset += 4) {
-    const value = 89 + Math.round((random() + random() + random() - 1.5) * 49);
+    const value = 89 + Math.round((random() + random() + random() - 1.5) * 28);
     data.data.set([value, value + 1, value, 255], offset);
   }
   context.putImageData(data, 0, 0);
@@ -72,11 +72,25 @@ function createSky(scene) {
         varying vec3 skyPosition;
         uniform vec3 zenith;
         uniform vec3 horizon;
+        float hashAt(vec2 cell) {
+          vec3 n = fract(cell.xyx * vec3(.1031, .1030, .0973));
+          n += dot(n, n.yzx + 33.33);
+          return fract((n.x + n.y) * n.z);
+        }
+        float noise(vec2 p) {
+          vec2 cell = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          vec4 hash = vec4(hashAt(cell), hashAt(cell + vec2(1.,0.)), hashAt(cell + vec2(0.,1.)), hashAt(cell + vec2(1.)));
+          return mix(mix(hash.x, hash.y, f.x), mix(hash.z, hash.w, f.x), f.y);
+        }
         void main() {
           vec3 direction = normalize(skyPosition);
           float height = max(0.0, direction.y);
           float sunlight = pow(max(0.0, dot(direction, normalize(vec3(-0.8, 0.32, 0.44)))), 16.0);
           vec3 gradient = mix(horizon, zenith, smoothstep(0.0, 0.53, height));
+          vec2 p = direction.xz / max(.09, height + .08) * vec2(2.2, 3.8);
+          float cloud = .62 * noise(p) + .26 * noise(p * 2.1) + .12 * noise(p * 4.5);
+          gradient = mix(gradient, vec3(.92, .94, .95), .38 * smoothstep(.30, .82, cloud) * smoothstep(.02, .18, height));
           gl_FragColor = vec4(mix(gradient, vec3(1.0, 0.88, 0.71), sunlight * 0.24), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -119,10 +133,30 @@ function pine(parent, x, z, scale, shade) {
   group.scale.setScalar(scale);
   parent.add(group);
   mesh(group, new THREE.CylinderGeometry(0.052, 0.105, 2.5, 7), material(0x554b39), 0, 1.25, 0);
-  for (let level = 0; level < 4; level++) {
-    const layer = mesh(group, new THREE.ConeGeometry(1.06 - level * 0.19, 1.53 - level * 0.13, 8), material(shade + level * 0x040604), 0, 1.35 + 0.49 * level, 0, true);
-    layer.rotation.y = level * 0.62 + x;
+  const random = randomGenerator(Math.round(x * 73 + z * 51));
+  const branches = [];
+  for (let level = 0; level < 8; level++) {
+    const base = .68 + level * .30;
+    const radius = 1.12 - level * .115;
+    const count = 9 + Math.floor(random() * 4);
+    const phase = random() * Math.PI;
+    for (let branch = 0; branch < count; branch++) {
+      const angle = phase + 2 * Math.PI * branch / count;
+      const reach = radius * (.85 + random() * .23);
+      const tip = [reach * Math.cos(angle), base - random() * .18, reach * Math.sin(angle)];
+      const crown = [0, base + radius * .75 + .19, 0];
+      for (const side of [-1, 1]) {
+        const edge = angle + side * Math.PI / count;
+        const flank = [.66 * radius * Math.cos(edge), base + .07, .66 * radius * Math.sin(edge)];
+        if (side < 0) branches.push(...crown, ...tip, ...flank);
+        else branches.push(...crown, ...flank, ...tip);
+      }
+    }
   }
+  const foliage = new THREE.BufferGeometry();
+  foliage.setAttribute('position', new THREE.Float32BufferAttribute(branches, 3));
+  foliage.computeVertexNormals();
+  mesh(group, foliage, material(shade), 0, 0, 0, true);
 }
 
 function tree(parent, x, z, scale, seed) {
@@ -419,7 +453,8 @@ export function createWorld(element) {
     if (!width || !height) return;
     const aspect = width / height;
     camera.aspect = aspect;
-    camera.fov = aspect < 1.7 ? 63 : 50;
+    // Favor peripheral vision on narrow screens and ease into a milder wide lens on desktop.
+    camera.fov = THREE.MathUtils.clamp(85 - 12 * aspect, 58, 76);
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
   }
