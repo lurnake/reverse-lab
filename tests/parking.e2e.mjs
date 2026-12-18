@@ -147,6 +147,14 @@ try {
   assert.equal(await view(page), 'FRONT');
   assert.equal(await time(page), '00:00.0');
   assert.equal(await mapPixels(page), streetMap);
+  await keys(page, [6650, ['w']], [500, ['Space'], ['w']], [48, [], ['Space']]);
+  assert.equal(await time(page), '00:00.0');
+  assert.match(await page.locator('#objective-title').textContent(), /Drive forward/, 'This run should stop short of passing the space.');
+  await keys(page, [1300, ['s', 'd']], [1100, ['a'], ['d']], [1250, [], ['a', 's']]);
+  await parked(page, 'Street side, reversing early', 'street-side-early-reverse.png');
+
+  await page.keyboard.press('r');
+  await page.clock.runFor(48);
   await approachSpace(page, 'street');
   await keys(page, [700, ['w']], [400, ['Space']]);
   assert.equal(await number(page, '#speed'), 0, 'Space should brake even if the scenario button has focus.');

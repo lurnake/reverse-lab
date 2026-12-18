@@ -141,6 +141,9 @@ export function advance(drive, scenario, inputs, dt) {
       if (distance > 0) {
         drive.hasDrivenForward = true;
         if (drive.x >= scenario.setup.x - 0.8) drive.approaching = false;
+      } else if (drive.x >= scenario.target.x - scenario.target.length / 2) {
+        // Reversing beside the space starts the maneuver, even without pulling fully past it.
+        drive.approaching = false;
       }
       if (!drive.approaching && distance < 0) drive.reverseDistance -= distance;
     }
